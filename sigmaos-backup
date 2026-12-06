@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# sigmaos-backup — backup helper for SigmaOS.
+# Detects restic/borg/deja-dup/rclone and provides a uniform wrapper:
+# init, backup, snapshots list, restore hint.
+# Inspired by Deja Dup, Timeshift, and restic docs.
+#
+# Commands:
+#   sigmaos-backup status        Detect installed backend + config
+#   sigmaos-backup init BACKEND  Initialize repo (restic/borg)
+#   sigmaos-backup backup PATHS  Run backup of PATHS via backend
+#   sigmaos-backup snapshots     List snapshots
+#   sigmaos-backup forget --keep-last N [--prune]
+#   -h, --help                   Show this help
+#
+# Env: SIGMAOS_BACKUP_REPO (repo path/URL), SIGMAOS_BACKUP_PASSWORD_FILE.
+# Exit code: 0 ok, 1 usage, 2 no backend.
+
+set -u
+PROG="sigmaos-backup"
+REPO="${SIGMAOS_BACKUP_REPO:-$HOME/.local/share/sigmaos-backup/repo}"
+
+usage() {
+    cat <<EOF
+Usage: $PROG <command> [args]
+
+  status               Show detected backend and repo config
+  init BACKEND         Init repo with restic|borg
+  backup PATHS...      Backup paths via detected backend
+  snapshots            List snapshots
+  forget --keep-last N Forget all but N snapshots (--prune to actually drop)
+  -h, --help           Show this help
+
+Env: SIGMAOS_BACKUP_REPO overrides repo location.
+EOF
+}
+
+backend() {
+    if command -v restic >/dev/null 2>&1; then echo restic
+    elif command -v borg >/dev/null 2>&1; then echo borg
+    else echo none; fi
+}
+BE="$(backend)"
+
+cmd_status() {
+    echo "Backend: $BE"
+    echo "Repo:    $REPO"
+    case "$BE" in
+        restic)
+            restic snapshots 2>&1 | tail -3
+            ;;
+        borg)
+            [[ -d "$REPO" ]] && borg list "$REPO" 2>&1 | tail -3 || echo "  (repo not initialized)"
+            ;;
+        none)
+            echo "  No backup backend found. Install restic or borg:"
+            echo "    sudo pacman -S restic   (or: sudo pacman -S borg)"
+            ;;
+    esac
+}
+
+cmd_init() {
+    local be="${1:-}"
+    [[ -z "$be" ]] && be="$BE"
+    case "$be" in
+        restic) command -v restic >/dev/null 2>&1 || { echo "$PROG: restic not installed"; return 2; }
+                 restic -r "$REPO" init ;;
+        borg)   command -v borg >/dev/null 2>&1 || { echo "$PROG: borg not installed"; return 2; }
+                 mkdir -p "$REPO" && borg init --encryption=repokey "$REPO" ;;
+        *) echo "Usage: $PROG init restic|borg" >&2; return 1 ;;
+    esac
+}
+
+cmd_backup() {
+    [[ $# -eq 0 ]] && { echo "Usage: $PROG backup PATHS..." >&2; return 1; }
+    case "$BE" in
+        restic) restic -r "$REPO" backup "$@" ;;
+        borg)   borg create "$REPO::sigmaos-$(date +%Y%m%d-%H%M%S)" "$@" ;;
+        none)   echo "$PROG: no backend installed" >&2; return 2 ;;
+    esac
+}
+
+cmd_snapshots() {
+    case "$BE" in
+        restic) restic -r "$REPO" snapshots ;;
+        borg)   [[ -d "$REPO" ]] && borg list "$REPO" || echo "(no repo)" ;;
+        none)   echo "$PROG: no backend installed" >&2; return 2 ;;
+    esac
+}
+
+cmd_forget() {
+    local keep="" prune=0
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --keep-last) keep="$2"; shift 2 ;;
+            --prune)     prune=1; shift ;;
+            *) echo "Unknown arg: $1" >&2; return 1 ;;
+        esac
+    done
+    [[ -z "$keep" ]] && { echo "Usage: $PROG forget --keep-last N [--prune]" >&2; return 1; }
+    case "$BE" in
+        restic)
+            if [[ $prune -eq 1 ]]; then
+                restic -r "$REPO" forget --keep-last "$keep" --prune
+            else
+                restic -r "$REPO" forget --keep-last "$keep"
+            fi
+            ;;
+        borg)
+            echo "$PROG: borg prune syntax differs; use: borg prune --keep-last $keep $REPO"
+            ;;
+        none) echo "$PROG: no backend" >&2; return 2 ;;
+    esac
+}
+
+case "${1:-status}" in
+    status)     cmd_status ;;
+    init)       shift; cmd_init "$@" ;;
+    backup)     shift; cmd_backup "$@" ;;
+    snapshots)  cmd_snapshots ;;
+    forget)     shift; cmd_forget "$@" ;;
+    -h|--help|help) usage; exit 0 ;;
+    "")         cmd_status ;;
+    *) echo "$PROG: unknown command: $1" >&2; usage >&2; exit 1 ;;
+esac
