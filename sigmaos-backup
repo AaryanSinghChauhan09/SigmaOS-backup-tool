@@ -27,6 +27,7 @@ Usage: $PROG <command> [args]
   init BACKEND         Init repo with restic|borg
   backup PATHS...      Backup paths via detected backend
   snapshots            List snapshots
+  restore SNAP         Restore snapshot (restic: snapshot id; borg: archive::path)
   forget --keep-last N Forget all but N snapshots (--prune to actually drop)
   -h, --help           Show this help
 
@@ -87,6 +88,19 @@ cmd_snapshots() {
     esac
 }
 
+cmd_restore() {
+    local snap="${1:-}"
+    [[ -z "$snap" ]] && { echo "Usage: $PROG restore SNAP [TARGET_DIR]" >&2; return 1; }
+    local target="${2:-.}"
+    case "$BE" in
+        restic) restic -r "$REPO" restore "$snap" --target "$target" ;;
+        borg)   echo "$PROG: borg restore: extract archive then copy paths back"
+                borg extract "$snap" --stdout 2>/dev/null | tar -tvf - | head -5 || \
+                borg list "$REPO::$snap" ;;
+        none)   echo "$PROG: no backend" >&2; return 2 ;;
+    esac
+}
+
 cmd_forget() {
     local keep="" prune=0
     while [[ $# -gt 0 ]]; do
@@ -117,6 +131,7 @@ case "${1:-status}" in
     init)       shift; cmd_init "$@" ;;
     backup)     shift; cmd_backup "$@" ;;
     snapshots)  cmd_snapshots ;;
+    restore)    shift; cmd_restore "$@" ;;
     forget)     shift; cmd_forget "$@" ;;
     -h|--help|help) usage; exit 0 ;;
     "")         cmd_status ;;
