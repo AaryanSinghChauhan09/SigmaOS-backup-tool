@@ -10,6 +10,7 @@
 #   sigmaos-backup backup PATHS  Run backup of PATHS via backend
 #   sigmaos-backup snapshots     List snapshots
 #   sigmaos-backup forget --keep-last N [--prune]
+#   sigmaos-backup check             Verify repo integrity
 #   -h, --help                   Show this help
 #
 # Env: SIGMAOS_BACKUP_REPO (repo path/URL), SIGMAOS_BACKUP_PASSWORD_FILE.
@@ -29,6 +30,7 @@ Usage: $PROG <command> [args]
   snapshots            List snapshots
   restore SNAP         Restore snapshot (restic: snapshot id; borg: archive::path)
   forget --keep-last N Forget all but N snapshots (--prune to actually drop)
+  check               Verify repository integrity
   -h, --help           Show this help
 
 Env: SIGMAOS_BACKUP_REPO overrides repo location.
@@ -41,6 +43,25 @@ backend() {
     else echo none; fi
 }
 BE="$(backend)"
+
+# Warn when the repo lives on the same device as a backup source (3-2-1 rule).
+repo_on_source_device() {
+    local src="$1" repo_dev src_dev
+    [[ "$REPO" == *://* ]] && return 0   # remote repo — fine
+    local d="$REPO"
+    while [[ ! -e "$d" && "$d" != "/" ]]; do d=$(dirname "$d"); done
+    repo_dev=$(df -P "$d" 2>/dev/null | awk 'NR==2{print $1}')
+    src_dev=$(df -P "$src" 2>/dev/null | awk 'NR==2{print $1}')
+    [[ -n "$repo_dev" && "$repo_dev" == "$src_dev" ]]
+}
+
+cmd_check() {
+    case "$BE" in
+        restic) restic -r "$REPO" check ;;
+        borg)   borg check "$REPO" ;;
+        none)   echo "$PROG: no backend installed" >&2; return 2 ;;
+    esac
+}
 
 cmd_status() {
     echo "Backend: $BE"
@@ -73,6 +94,15 @@ cmd_init() {
 
 cmd_backup() {
     [[ $# -eq 0 ]] && { echo "Usage: $PROG backup PATHS..." >&2; return 1; }
+    local p
+    for p in "$@"; do
+        if repo_on_source_device "$p"; then
+            echo "$PROG: WARNING — repo $REPO is on the same device as $p" >&2
+            echo "$PROG: this is not a real backup (3-2-1 rule). Continue? [y/N]" >&2
+            read -r ans; [[ "$ans" == "y" || "$ans" == "Y" ]] || return 1
+            break
+        fi
+    done
     case "$BE" in
         restic) restic -r "$REPO" backup "$@" ;;
         borg)   borg create "$REPO::sigmaos-$(date +%Y%m%d-%H%M%S)" "$@" ;;
@@ -133,6 +163,7 @@ case "${1:-status}" in
     snapshots)  cmd_snapshots ;;
     restore)    shift; cmd_restore "$@" ;;
     forget)     shift; cmd_forget "$@" ;;
+    check)      cmd_check ;;
     -h|--help|help) usage; exit 0 ;;
     "")         cmd_status ;;
     *) echo "$PROG: unknown command: $1" >&2; usage >&2; exit 1 ;;
