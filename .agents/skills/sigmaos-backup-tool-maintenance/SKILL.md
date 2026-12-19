@@ -1,6 +1,6 @@
 ---
 name: sigmaos-backup-tool-maintenance
-description: Maintain SigmaOS-backup-tool (sigmaos): Backup helper — restic/borg wrapper: init, backup, snapshots, forget.
+description: "Maintain SigmaOS-backup-tool (sigmaos): Backup helper — restic/borg wrapper: init, backup, snapshots, forget."
 ---
 
 # SigmaOS-backup-tool Maintenance & Parity Skill
