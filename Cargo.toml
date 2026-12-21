@@ -3,7 +3,7 @@ name = "sigmaos-backup-tool"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "Backup helper â restic/borg wrapper: init, backup, snapshots, forget."
+description = "Backup helper — restic/borg wrapper: init, backup, snapshots, forget."
 [[bin]]
 name = "sigmaos-backup-tool"
 path = "src/main.rs"
