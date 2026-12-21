@@ -25,12 +25,12 @@ Use this skill whenever modifying `SigmaOS-backup-tool` code, tests, manifests, 
 
 ## 2. Current Status
 
-- **Working State:** Not recorded
-- **Maturity:** Not recorded
-- **Test Evidence:** Not recorded
-- **Next Milestone:** Not recorded
-- **CI Workflows:** Not recorded
-- **Git State:** Not recorded
+- **Working State:** Implemented — see STATUS.md
+- **Maturity:** Stable
+- **Test Evidence:** bash -n clean; status verified (no backend on host, clean fallback)
+- **Next Milestone:** See STATUS.md §1 and wiki REMAINING_WORK.md backlog
+- **CI Workflows:** ci.yml
+- **Git State:** `main` @ 3288c66; uncommitted changes present
 
 ## 3. Rules & Guidelines
 
