@@ -17,7 +17,7 @@
 
 ## 2. Connection Status (SigmaOS Fleet Interconnectivity)
 
-- **Provides:** `backup_management`
+- **Provides:** backup_management
 - **Consolidation / Suite Status:** Consolidated into suite `update` (`SigmaOS-update`)
 - **Fleet Control Plane (`SigmaOS`):** `tools-sigmaos.sh` Present · `AGENTS.md` Present · `COMPONENTS.toml` Registered
 - **GitHub Wiki Staging (`wiki/`):** Present & Clean
