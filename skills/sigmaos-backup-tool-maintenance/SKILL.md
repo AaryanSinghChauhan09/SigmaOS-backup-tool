@@ -20,7 +20,7 @@ Use this skill whenever modifying `SigmaOS-backup-tool` code, tests, manifests, 
 | **Language** | rust |
 | **License** | GPL-3.0-or-later |
 | **Tier** | Tier 2 |
-| **Provides** | "sigmabackup" |
+| **Provides** | "backup_management" |
 | **Depends on** | None declared |
 
 ## 2. Current Status
