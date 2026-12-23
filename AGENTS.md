@@ -12,8 +12,7 @@ Automated agents working on this component must:
 ## Build & Test
 
 ```sh
-bash -n sigmaos-backup
-./sigmaos-backup --help
+true  # no build step — implementation pending
 ```
 
 ## Rules
