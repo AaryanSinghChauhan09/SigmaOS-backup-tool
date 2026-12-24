@@ -1,6 +1,6 @@
 ---
 name: sigmaos-debian-mint-parity
-description: Debian trixie and Linux Mint parity rules for SigmaOS-backup-tool (sigmaos, Rust).
+description: Debian trixie and Linux Mint parity rules for SigmaOS-backup-tool (sigmaos, Shell).
 ---
 
 # SigmaOS-backup-tool — Debian & Linux Mint Parity Skill
